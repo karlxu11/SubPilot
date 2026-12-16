@@ -16,6 +16,8 @@
     "main": "src/index.js",
     "compatibility_date": "2026-01-01",
     "compatibility_flags": ["nodejs_compat"],
+"workers_dev": false,
+"preview_urls": false,
 
     // 前端静态资源（vite build 产物）。部署前先跑 npm run build。
     "assets": {
