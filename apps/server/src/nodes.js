@@ -242,6 +242,29 @@ function clashProxiesToNodes(doc) {
 }
 
 export function parseNodes(text) {
+    const trimmed = String(text || '').trim();
+    if (trimmed.startsWith('{')) {
+        try {
+            const doc = JSON.parse(trimmed);
+            if (Array.isArray(doc?.outbounds)) {
+                const nodes = [];
+                for (const o of doc.outbounds) {
+                    if (!o || !o.server || !o.server_port) continue;
+                    const tls = o.tls || {};
+                    const base = { name: String(o.tag || `${o.type}-${nodes.length + 1}`), type: String(o.type).toLowerCase(), server: String(o.server), port: parseInt(o.server_port, 10) || 0 };
+                    let obj = null;
+                    if (base.type === 'vless') obj = { ...base, uuid: o.uuid, flow: o.flow || undefined, tls: true, servername: tls.server_name || undefined, 'client-fingerprint': tls.utls?.fingerprint || undefined, 'reality-opts': tls.reality?.enabled ? { 'public-key': tls.reality.public_key, 'short-id': tls.reality.short_id } : undefined };
+                    else if (base.type === 'hysteria2') obj = { ...base, password: o.password, obfs: o.obfs?.type || undefined, 'obfs-password': o.obfs?.password || undefined, sni: tls.server_name || undefined, alpn: tls.alpn || undefined };
+                    else if (base.type === 'trojan') obj = { ...base, password: o.password, sni: tls.server_name || undefined, alpn: tls.alpn || undefined };
+                    else if (base.type === 'vmess') obj = { ...base, uuid: o.uuid, alterId: o.alter_id || 0, cipher: o.security || 'auto', tls: !!tls.enabled, servername: tls.server_name || undefined };
+                    else if (base.type === 'shadowsocks') obj = { ...base, type: 'ss', cipher: o.method, password: o.password };
+                    else if (base.type === 'tuic') obj = { ...base, uuid: o.uuid, password: o.password, sni: tls.server_name || undefined, alpn: tls.alpn || undefined };
+                    if (obj) nodes.push({ id: `sb${nodes.length}-${hash8(JSON.stringify(obj).slice(0, 200))}`, format: 'clash', type: obj.type, name: obj.name, server: obj.server, port: obj.port, obj });
+                }
+                if (nodes.length) return { format: 'clash', nodes };
+            }
+        } catch {}
+    }
     const fmt = detectFormat(text);
     if (fmt === 'empty') return { format: 'unknown', nodes: [], error: '内容为空' };
 
@@ -278,7 +301,7 @@ export function parseNodes(text) {
                             errors.push(`YAML 段解析失败：${e?.message || e}`);
                         }
                     }
-                }
+                    }
                 seg = [];
             };
             let error = '';
@@ -296,7 +319,7 @@ export function parseNodes(text) {
             }
             if (!nodes.length) error = '混贴内容未能解析出任何节点';
             return { format: 'clash', nodes, ...(error ? { error } : {}), ...(errors.length ? { warnings: errors } : {}) };
-        }
+    }       
         // 允许裸节点列表（无 `proxies:` 头）：detectFormat 已确认是 YAML，
         // 这里按需补头再解析，输出仍是标准 Clash YAML。
         // 与混贴分支一致：`---` 分隔的多份文档逐份解析，避免拼出
