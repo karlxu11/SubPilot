@@ -82,6 +82,7 @@ export async function handleRequest(request, env, ctx) {
             }
             return res;
         }
+  if (path.length > 1 && !path.slice(1).includes('/') && !path.includes('.') && !['/api', '/mcp', '/sub', '/healthz', '/download', '/feed', '/share', '/assets'].some((p) => path === p || path.startsWith(p + '/'))) return await handleDownload(request, env, ctx, { ...ctxArgs, path: '/download' + path });
 
         if (path.startsWith('/download/')) return await handleDownload(request, env, ctx, ctxArgs);
         if (path.startsWith('/feed/')) return await handleFeed(request, env, ctx, ctxArgs);
