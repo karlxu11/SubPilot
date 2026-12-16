@@ -526,7 +526,7 @@ export async function handleFeed(request, env, ctx, { path, query, tokenFromAuth
 
 export async function handleDownload(request, env, ctx, { path, query, method, tokenFromAuth }) {
     const seg = path.replace(/^\/download\/?/, '').split('/').filter(Boolean);
-    const isCollection = seg[0] === 'collection';
+    let  isCollection = seg[0] === 'collection';
     
     
     
@@ -543,6 +543,7 @@ export async function handleDownload(request, env, ctx, { path, query, method, t
     if (!name) return fail('缺少名称', 400);
 
     const snap = await loadSnapshot(env);
+    if (!isCollection && !isAdhoc && !isConverted && !(snap.subs || []).some((s) => s.name === name) && (snap.collections || []).some((c) => c.name === name)) isCollection = true;
     const auth = await authorizeDistribution(env, snap, query, {
         kind: isConverted ? 'converted' : isAdhoc ? 'adhoc' : isCollection ? 'col' : 'sub',
         name,
