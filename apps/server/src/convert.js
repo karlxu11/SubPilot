@@ -228,7 +228,7 @@ async function prepareConversion(request, env, snap, params) {
     
     
     
-    if (params.target === 'raw') return { raw: true, base, sources, process };
+  if (params.target === 'raw' || params.target === 'clash-local') return { raw: true, base, sources, process, format: params.target === 'clash-local' ? 'clash' : 'uri' };
 
     const forceDirect = params.direct === '1' || params.direct === 'true';
     const local = !forceDirect && needsLocalProcessing({ sources, process, sub, collection });
@@ -333,7 +333,7 @@ async function prepareConversion(request, env, snap, params) {
 }
 
 
-async function rawChannel(env, snap, sources, process) {
+async function rawChannel(env, snap, sources, process, format) {
     let result;
     try {
         result = await runPipeline(env, snap, { sources, process });
@@ -342,6 +342,7 @@ async function rawChannel(env, snap, sources, process) {
     }
 
     if (!result.nodes.length) throw new ApiError('来源没有可分发的节点', 404);
+    if (format === 'clash') { const clash = serializeClashResult(result.nodes); const names = clash.proxies.map((p) => p.name); return text(stringifyYaml({ proxies: clash.proxies, 'proxy-groups': [{ name: 'PROXY', type: 'select', proxies: names }], rules: ['MATCH,PROXY'] }), 200, 'text/yaml;charset=UTF-8', { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); }
 
     
     
@@ -374,7 +375,7 @@ async function rawChannel(env, snap, sources, process) {
 export async function handleSub(request, env, ctx, { query, method, tokenFromAuth }) {
     const snap = await loadSnapshot(env);
     const prep = await prepareConversion(request, env, snap, extractParams(query));
-    if (prep.raw) return rawChannel(env, snap, prep.sources, prep.process);
+    if (prep.raw) return rawChannel(env, snap, prep.sources, prep.process, prep.format);
 
     const { base, sceParams, local } = prep;
 
@@ -608,7 +609,7 @@ export async function handleDownload(request, env, ctx, { path, query, method, t
     
     
     
-    q.set('target', 'raw');
+  q.set('target', query.get('target') === 'clash' ? 'clash-local' : 'raw');
 
     const res = await handleSub(request, env, ctx, { query: q, method, tokenFromAuth });
 
